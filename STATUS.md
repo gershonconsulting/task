@@ -11,6 +11,7 @@ Updated 2026-11-27. Version in main: 1.3.9 (package.json). v1.3.9 = daily report
 - v1.3.5 daily report wording (PR #21, merged): weekend note only when the reported ET day is Sat/Sun; "No task changes yesterday" instead of "Work moved" at 0 activity; score labelled "x/6 measures met"
 
 ## Open
+- ❌ HELD (nightly 2026-11-30, PR nightly/2026-11-30-task-report-cron): daily report moves from GitHub schedule only (ran 7-8 h late, none on 11-30) to Cloudflare Worker cron `cron-worker/` (gershon-task-cron, 11:00 UTC, same endpoint + CRON_SECRET; Resend key per day makes a late GitHub run a no-op). Needs Charles: deploy Worker + secret CRON_SECRET. scripts/cron-worker-check.mjs 8/8. Note: root wrangler.toml `[triggers] crons` is ignored on Pages.
 - ❌ Overdue row still ✗ when unchanged and > 0 (earlier explicit rule: any overdue is red); change only on Olivier's OK
 - ❌ PR #19 (matrix live feeds) and #14 (matrix health cron) merged 2026-11-15 as files only: their SQL (supabase/sql/2026-11-07_matrix_health_fallback.sql, 2026-11-11_health_live_feeds.sql) is NOT applied; running it is a separate step needing Olivier's OK
 - Daily email runs as a Supabase function / cron route: if it needs a function deploy it is a manual step
