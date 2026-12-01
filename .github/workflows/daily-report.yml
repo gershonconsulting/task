@@ -5,7 +5,7 @@ name: Daily Report
 # (same secret the weekly report uses). Run it on demand from the Actions tab with "Run workflow".
 on:
   schedule:
-    - cron: '0 11 * * *'
+    - cron: '23 10 * * *'   # off the hour: GitHub delays/drops :00 runs (11-30 fix)
   workflow_dispatch: {}
 
 jobs:
