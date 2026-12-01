@@ -9,7 +9,7 @@ name: Friday Report
 # Optional input "only": send ONE test report to that address (a member or the owner).
 on:
   schedule:
-    - cron: '0 12 * * 5'
+    - cron: '17 11 * * 5'   # off the hour (11-30 fix)
   workflow_dispatch:
     inputs:
       only:
