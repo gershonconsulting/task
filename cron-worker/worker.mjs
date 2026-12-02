@@ -2,7 +2,7 @@
  * Task daily report schedule: a tiny Cloudflare Worker ("gershon-task-cron").
  *
  * Why: the daily report was triggered only by a GitHub Actions `schedule:` cron
- * (.github/workflows/daily-report.yml, '0 11 * * *'). GitHub scheduled runs are best effort:
+ * (.github/workflows/daily-report.yml, '23 10 * * *'). GitHub scheduled runs are best effort:
  * under load they start hours late (7-8 h seen in November 2026) or are dropped (2026-11-30
  * never ran), and schedules on repos without activity for 60 days are disabled.
  * Cloudflare Pages (where task.gershon.ai runs) has no cron, so this Worker's Cron Trigger
@@ -20,7 +20,7 @@ export const BASE = "https://task.gershon.ai";
 
 // Cloudflare cron string (as written in wrangler.toml) -> endpoints to POST.
 export const SCHEDULE = {
-  "0 11 * * *": ["/api/cron/daily-report"], // 11:00 UTC = 07:00 ET (06:00 in winter), same as the GitHub workflow
+  "23 10 * * *": ["/api/cron/daily-report"], // 10:23 UTC (05:23 ET in winter), same as the GitHub workflow
 };
 
 // Retry only what can succeed on a second try; the endpoint is idempotent per day.
@@ -76,6 +76,6 @@ export default {
   },
   // No manual trigger over HTTP on purpose: use the GitHub "Run workflow" button for that.
   async fetch() {
-    return new Response("Task report schedule: daily report 11:00 UTC -> POST " + BASE + "/api/cron/daily-report", { status: 200 });
+    return new Response("Task report schedule: daily report 10:23 UTC -> POST " + BASE + "/api/cron/daily-report", { status: 200 });
   },
 };

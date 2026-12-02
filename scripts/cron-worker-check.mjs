@@ -33,9 +33,9 @@ await t('wrangler.toml crons == SCHEDULE keys', () => {
 
 await t('daily cron -> same endpoint the GitHub workflow calls', () => {
   const wf = readFileSync(new URL('../.github/workflows/daily-report.yml', import.meta.url), 'utf8')
-  assert.deepEqual(pathsFor('0 11 * * *'), ['/api/cron/daily-report'])
+  assert.deepEqual(pathsFor('23 10 * * *'), ['/api/cron/daily-report'])
   assert.ok(wf.includes(BASE + '/api/cron/daily-report'))
-  assert.ok(wf.includes("cron: '0 11 * * *'"), 'same time as the workflow')
+  assert.ok(wf.includes("cron: '23 10 * * *'"), 'same time as the workflow')
   assert.deepEqual(pathsFor('0 6 1 * *'), [])
 })
 
@@ -76,12 +76,12 @@ await t('runSchedule: unknown cron calls nothing; scheduled() uses waitUntil', a
   const m = mock([200]); quiet()
   assert.deepEqual(await runSchedule('5 5 5 5 5', env, { fetchImpl: m.impl, sleep }), [])
   assert.equal(m.calls.length, 0)
-  const res = await runSchedule('0 11 * * *', env, { fetchImpl: m.impl, sleep }); loud()
+  const res = await runSchedule('23 10 * * *', env, { fetchImpl: m.impl, sleep }); loud()
   assert.equal(res.length, 1); assert.equal(m.calls.length, 1)
   let waited = null
   const realFetch = globalThis.fetch
   globalThis.fetch = mock([200]).impl; quiet()
-  await worker.scheduled({ cron: '0 11 * * *' }, env, { waitUntil: p => { waited = p } })
+  await worker.scheduled({ cron: '23 10 * * *' }, env, { waitUntil: p => { waited = p } })
   await waited; loud(); globalThis.fetch = realFetch
   assert.ok(waited instanceof Promise)
   const page = await worker.fetch()
