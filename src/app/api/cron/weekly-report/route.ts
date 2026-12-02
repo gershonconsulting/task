@@ -1,6 +1,7 @@
 export const runtime = 'edge'
 
 import { NextRequest, NextResponse } from 'next/server'
+import { myTasksSubject, withFooterNote } from '@/lib/taskSubjects'
 import { supabaseAdmin } from '@/lib/supabaseServer'
 import { sendResendEmail, retryFailedSends, type ResendPayload, type ResendResult } from '@/lib/resendSend'
 import { readEnv, siteUrl } from '@/lib/site'
@@ -56,7 +57,7 @@ function buildEmail(m: TeamMember, w: MyWork): { subject: string; html: string }
   const status = late.length
     ? `<strong style="color:#FE1B04;">${late.length} late</strong> — please close or re-date them before Monday.`
     : next.length ? `Nothing late. <strong>${next.length}</strong> due next week.` : 'Nothing late and nothing due next week.'
-  const subject = `GC Task · My Tasks — ${w.doneLast7.length} done, ${late.length} late, ${next.length} next week`
+  const subject = myTasksSubject(m.name, w.doneLast7.length, late.length, next.length)
   const dash = siteUrl() + '/tasks'
   const box = (title: string, body: string, accent = '#e5e7eb') =>
     `<div style="background:#fff;border:1px solid #e5e7eb;border-left:4px solid ${accent};border-radius:12px;padding:16px 18px;margin:0 0 14px;"><div style="font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#6e6e73;margin-bottom:4px;">${title}</div>${body}</div>`
@@ -134,7 +135,7 @@ export async function POST(req: NextRequest) {
   const sendMaster = async (to: string, test: boolean) => {
     const { subject, html } = await buildMasterReport(team)
     const batch: Sent[] = []
-    await sendOne(key, to, (test ? '[test] ' : '') + subject, html, test || force ? null : 'task-master/' + today, batch)
+    await sendOne(key, to, subject, test ? withFooterNote(html, 'TEST send · not the scheduled Friday report') : html, test || force ? null : 'task-master/' + today, batch)
     const [v] = await confirmBatch(key, batch)
     return { report: 'master', to, ...v }
   }
@@ -163,7 +164,7 @@ export async function POST(req: NextRequest) {
     if (!allowed) return NextResponse.json({ error: 'only= must be a registered member or the owner' }, { status: 400 })
     const m = team.find(t => t.id === sp.get('member')) ?? team.find(t => t.email.toLowerCase() === only) ?? team[0]
     const { subject, html } = buildEmail(m, await loadMyWork(m))
-    const r = await sendOne(key, only, '[test] ' + subject, html, null)
+    const r = await sendOne(key, only, subject, withFooterNote(html, 'TEST send · not the scheduled Friday report'), null)
     return NextResponse.json({ test: true, to: only, member: m.name, ...r }, { status: r.ok ? 200 : 502 })
   }
 
