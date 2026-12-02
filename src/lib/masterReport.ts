@@ -1,4 +1,5 @@
 import { supabaseAdmin } from './supabaseServer'
+import { masterSubject } from './taskSubjects'
 import { siteUrl } from './site'
 import { isAssignedTo, type TeamMember } from './team'
 import { addDays, cleanClient, etToday, loadMyWork } from './myWork'
@@ -85,7 +86,7 @@ export async function buildMasterReport(team: TeamMember[]): Promise<{ subject: 
     : '<p style="margin:0;color:#6e6e73;font-size:13px;">Nothing late across the team. 👏</p>'
 
   const trendWord = T.doneLast7 > prevWeekDone ? `up from ${prevWeekDone}` : T.doneLast7 < prevWeekDone ? `down from ${prevWeekDone}` : `same as last week`
-  const subject = `GC Task · Weekly master report — ${T.doneLast7} done, ${T.late} late, ${T.open} open`
+  const subject = masterSubject(T.doneLast7, T.late, T.open)
   const html = `<!doctype html><html><body style="margin:0;background:#fafafa;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1d1d1f;">
 <div style="max-width:680px;margin:0 auto;padding:24px 16px;">
   <div style="margin-bottom:18px;"><span style="display:inline-block;width:28px;height:28px;border-radius:7px;background:#FE1B04;color:#fff;text-align:center;line-height:28px;font-weight:900;font-size:16px;">✓</span><span style="font-size:18px;font-weight:800;color:#FE1B04;margin-left:10px;">Task</span><span style="font-size:12px;font-weight:600;color:#6e6e73;margin-left:6px;">by Gershon.AI</span></div>
