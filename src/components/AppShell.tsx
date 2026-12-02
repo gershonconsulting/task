@@ -41,10 +41,10 @@ export default async function AppShell({ children, userName, userRole, pageTitle
           <div className="flex items-center gap-3 shrink-0">
             {actions}
             <div className="hidden sm:block text-right leading-tight">
-              <div className="text-[13px] font-semibold">{userName}</div>
+              <div className="text-[17px] font-bold leading-[1.25] text-[#1d1d1f] truncate max-w-[220px]">{userName}</div>
               <div className="text-[11px] text-[#6e6e73] capitalize">{userRole}</div>
             </div>
-            <span className="w-[34px] h-[34px] rounded-full bg-brand-600 text-white inline-flex items-center justify-center font-bold text-[13px]">
+            <span className="w-[34px] h-[34px] shrink-0 rounded-full bg-brand-600 text-white inline-flex items-center justify-center font-bold text-[15px]">
               {initials(userName)}
             </span>
           </div>

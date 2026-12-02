@@ -122,8 +122,8 @@ export default function Sidebar({ userName, userRole, isOwner }: SidebarProps) {
         <button onClick={handleLogout} className={linkCls(false) + ' w-full text-left'}>
           <Icon d={I.out} /> Sign out
         </button>
-        <div className="px-3 pt-3 text-[12px] text-[#6e6e73] flex items-center justify-between">
-          <span className="truncate">{userName}</span>
+        <div className="px-3 pt-3 text-[12px] text-[#6e6e73] flex items-center justify-between gap-2">
+          <span className="truncate text-[17px] font-bold leading-[1.25] text-[#1d1d1f]">{userName}</span>
           <span className="text-[10.5px] font-bold text-brand-600 bg-brand-50 border border-brand-100 rounded-full px-2 py-0.5">v{pkg.version}</span>
         </div>
       </div>
