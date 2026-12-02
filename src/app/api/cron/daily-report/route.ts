@@ -6,6 +6,7 @@ import { getRequestContext } from '@cloudflare/next-on-pages'
 import { supabaseAdmin } from '@/lib/supabaseServer'
 import { sendResendEmail, retryFailedSends } from '@/lib/resendSend'
 import { summarize, markOf, isQuietDay, overdueCheck, lastChange, canonicalOwner, nyYmd, reportDays, measureHistory, sinceText, dataCheck } from '@/lib/dailyReportSummary'
+import { dailySubject } from '@/lib/taskSubjects'
 import { buildEmail, esc, longDate, type Check, type DayCounts, type Snapshot, type StuckTask } from '@/lib/dailyReportEmail'
 
 // Daily "what happened yesterday" report for Task by Gershon.AI.
@@ -147,10 +148,8 @@ async function handle(req: NextRequest, preview: boolean) {
   if (summary.alarm) warnings.push('Nothing moved on ' + longDate(yYmd) + ': no project, task or client was created, updated or completed.' + ' Last change of any kind: ' + lc.text + '.')
 
   const html = buildEmail({ base, yYmd, y, checks, summary, pct, tasksDone, tasksTotal, overdue, overdueTrend: od.trend, activeProjects, clientsTotal: allClients.length, warnings, lastChangeText: lc.text, stuck, dataCheck: dataCheck({ tasks: allTasks.length, projects: allProjects.length, clients: allClients.length, readErrors, lastChangeYmd: lc.lastYmd }) })
-  const subject =
-    (warnings.length ? '⚠ ' : '') +
-    'Task — Daily report, ' + longDate(yYmd).replace(/^\w+, /, '') + ' — ' +
-    summary.subjectTail
+  // v1.4.0 subject standard: "Task by Gershon.AI - Gershon Consulting - Daily report Dec 1 - 0/6 measures met · 54 overdue"
+  const subject = dailySubject(yYmd, summary.subjectTail, warnings.length > 0)
 
   const snapshot: Snapshot = { date: todayYmd, run_at: now.toISOString(), tasks_total: tasksTotal, tasks_done: tasksDone, projects_total: allProjects.length, overdue, pct }
 
