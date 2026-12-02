@@ -22,6 +22,7 @@
 // network/429/5xx failures are retried twice (2 s, 8 s) with the same key.
 
 import { reportWeek, weekLabel as reportWeekLabel, planSend, postResend } from "./week.ts";
+import { matrixSubject } from "./subject.ts";
 
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
 const SB_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -221,7 +222,8 @@ ${socialOnly.length ? `<div style="font-weight:800;margin:20px 0 6px">Other comp
 
     if (body.dry) return new Response(html, { headers: { "Content-Type": "text/html" } });
     const to = body.testTo ? [body.testTo] : TO;
-    return sendMail(body, to, `Client Platform Matrix · ${period}`, html, FROM);
+    // v5.4 subject standard: "Matrix by Gershon.AI - All clients - Client platform matrix - W46 · 9–15 Nov 2026"
+    return sendMail(body, to, matrixSubject(period), html, FROM);
   } catch (e) {
     return json({ ok: false, error: String(e) }, 200);
   }
