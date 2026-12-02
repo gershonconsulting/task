@@ -9,6 +9,6 @@ workers_dev = false
 
 [triggers]
 # Must match the keys of SCHEDULE in worker.mjs exactly.
-crons = ["0 11 * * *"]
+crons = ["23 10 * * *"]
 
 # Secret (not in git): CRON_SECRET = same value as the gershon-task Pages project's CRON_SECRET.
