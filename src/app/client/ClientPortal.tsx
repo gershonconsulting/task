@@ -56,7 +56,7 @@ export default function ClientPortal({ user, project, tasks, template }: Props) 
         </div>
         <div className="flex items-center gap-4">
           <div className="text-right hidden sm:block">
-            <div className="text-sm font-semibold">{user.name || user.email}</div>
+            <div className="text-[17px] font-bold leading-[1.25] truncate max-w-[240px]">{user.name || user.email}</div>
             <div className="text-xs text-white/80">{user.email}</div>
           </div>
           <button onClick={handleLogout} className="text-xs text-white/80 hover:text-white border border-white/50 px-3 py-1.5 rounded-md transition">Log out</button>
