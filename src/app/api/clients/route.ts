@@ -2,13 +2,16 @@ export const runtime = 'edge'
 import { NextRequest, NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabaseServer'
 import { hashPassword } from '@/lib/password'
+import { companyFromProjectNames } from '@/lib/projectName'
+import { loadTemplateMap } from '@/lib/templates/runtime'
 
 export async function GET() {
   try {
     const supa = supabaseAdmin()
-    const [clientsRes, projectsRes] = await Promise.all([
+    const [clientsRes, projectsRes, tplMap] = await Promise.all([
       supa.from('clients').select('id, name, email, project_ids, must_change_password, created_at').order('created_at', { ascending: false }),
       supa.from('projects').select('company_name, client_email, created_at').order('created_at', { ascending: false }),
+      loadTemplateMap(),
     ])
     const byEmail = new Map()
     for (const c of (clientsRes.data ?? [])) {
@@ -21,6 +24,17 @@ export async function GET() {
       const key = email.toLowerCase()
       if (!byEmail.has(key)) byEmail.set(key, { id: email, name: p.company_name || email, email, project_ids: [], must_change_password: false, created_at: p.created_at })
     }
+    // Company name per client, cleaned from its project names ("Acme - Lead Generation" -> "Acme").
+    // The new-project form uses it to prefill `COMPANY NAME - PROJECT`.
+    const names = new Map()
+    for (const p of (projectsRes.data ?? [])) {
+      const key = String(p.client_email ?? '').trim().toLowerCase()
+      if (!key || !p.company_name) continue
+      if (!names.has(key)) names.set(key, [])
+      names.get(key).push(p.company_name)
+    }
+    const labels = [...tplMap.values()].flatMap(t => [t.label, t.slug])
+    for (const [key, c] of byEmail) c.company = companyFromProjectNames(names.get(key) ?? [], labels)
     return NextResponse.json({ clients: Array.from(byEmail.values()) })
   } catch (e) { return NextResponse.json({ error: String(e) }, { status: 500 }) }
 }

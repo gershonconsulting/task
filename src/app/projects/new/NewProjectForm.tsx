@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { TEMPLATES, type ProcessTemplate, type ProjectType } from '@/lib/templates';
+import { autoProjectName } from '@/lib/projectName';
 
 const PROJECT_TYPES: { value: ProjectType; label: string; description: string; icon: string }[] = [
   {
@@ -46,7 +47,7 @@ function groupedTemplates(list: ProcessTemplate[]): { label: string; hint: strin
   return order.map(cat => ({ label: cat, hint: CATEGORY_META[cat]?.hint ?? '', items: grouped[cat] }));
 }
 
-interface ExistingClient { id: string; name: string; email: string }
+interface ExistingClient { id: string; name: string; email: string; company?: string }
 
 const INTERNAL_EMAIL = 'internal@gershonconsulting.com'
 
@@ -65,6 +66,8 @@ export default function NewProjectForm() {
   const [selectedServices, setSelectedServices] = useState<string[]>(ONBOARD_SERVICES.map(s => s.slug));
   const [existingClients, setExistingClients] = useState<ExistingClient[]>([]);
   const [selectedClientId, setSelectedClientId] = useState<string>('');
+  const [newCompany, setNewCompany] = useState('');
+  const [projectName, setProjectName] = useState('');
   const [showMore, setShowMore] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -75,6 +78,20 @@ export default function NewProjectForm() {
 
   const groups = groupedTemplates(templates);
   const selected = templates.find(t => t.slug === templateSlug);
+  const labelOf = (slug: string) => templates.find(t => t.slug === slug)?.label ?? ONBOARD_SERVICES.find(s => s.slug === slug)?.label ?? slug;
+
+  // The company the project is for: typed for a new client, taken from the picked existing client.
+  const pickedClient = existingClients.find(c => c.email === selectedClientId);
+  const company = clientMode === 'new' ? newCompany.trim()
+    : clientMode === 'existing' ? (pickedClient ? (pickedClient.company || pickedClient.name || '') : '')
+    : '';
+  const selectedLabel = selected?.label ?? '';
+
+  // Name = `COMPANY NAME - PROJECT`, refreshed whenever the client or the project type changes.
+  useEffect(() => {
+    if (clientMode === 'internal') return;
+    setProjectName(autoProjectName(company, selectedLabel));
+  }, [company, selectedLabel, clientMode]);
 
   useEffect(() => {
     fetch('/api/clients').then(r => r.json()).then(data => {
@@ -101,7 +118,8 @@ export default function NewProjectForm() {
       let tempPwd: string | undefined; let firstId: string | undefined;
       try {
         for (const slug of selectedServices) {
-          const r = await fetch('/api/projects', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, templateSlug: slug, projectType: undefined }) });
+          const name = clientMode === 'internal' ? body.companyName : (autoProjectName(company, labelOf(slug)) || body.companyName);
+          const r = await fetch('/api/projects', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, companyName: name, templateSlug: slug, projectType: undefined }) });
           const d = await r.json();
           if (!r.ok || !d.ok) { setError(d.error ?? 'Failed to create project.'); setPending(false); return; }
           if (!firstId) firstId = d.projectId;
@@ -257,7 +275,7 @@ export default function NewProjectForm() {
         </div>
         {clientMode === 'internal' ? (
               <div className='grid grid-cols-1 gap-4'>
-                <Field name='companyName' label='Project name *' placeholder='e.g. Website revamp (internal)' required />
+                <Field name='companyName' label='Project name *' placeholder='e.g. Website revamp (internal)' required value={projectName} onChange={setProjectName} />
                 <p className='text-xs text-slate-400'>Internal project — not tied to a client.</p>
               </div>
             ) : clientMode === 'existing' ? (
@@ -271,18 +289,25 @@ export default function NewProjectForm() {
                     className="w-full px-3 py-2 rounded-md border border-slate-300 text-sm focus:outline-none focus:border-indigo-500">
                     <option value="">— Pick a client —</option>
                     {existingClients.map(c => (
-                      <option key={c.email} value={c.email}>{c.name || c.email} ({c.email})</option>
+                      <option key={c.email} value={c.email}>{c.company || c.name || c.email} ({c.email})</option>
                     ))}
                   </select>
                 </label>
               )
             }
-            <Field name="companyName" label="Project name *" placeholder="e.g. TechFlow — Monthly Report" required />
+            {onboardMode
+              ? <NamePreview names={selectedServices.map(s => autoProjectName(company, labelOf(s))).filter(Boolean)} />
+              : <Field name="companyName" label="Project name *" placeholder="Pick a client and a project — filled in automatically" required value={projectName} onChange={setProjectName} />}
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Field name="companyName" label="Project name *" placeholder="e.g. TechFlow Inc." required />
+            <Field label="Company name *" placeholder="e.g. Amphasys AG" required value={newCompany} onChange={setNewCompany} />
             <Field name="clientEmail" label="Client email *" type="email" required />
+            <div className="sm:col-span-2">
+              {onboardMode
+                ? <NamePreview names={selectedServices.map(s => autoProjectName(company, labelOf(s))).filter(Boolean)} />
+                : <Field name="companyName" label="Project name *" placeholder="Company name - Project — filled in automatically" required value={projectName} onChange={setProjectName} />}
+            </div>
             <Field name="clientFirstName" label="First name" />
             <Field name="clientLastName" label="Last name" />
             <button type="button" onClick={() => setShowMore(v => !v)}
@@ -328,13 +353,26 @@ export default function NewProjectForm() {
   );
 }
 
-function Field({ name, label, type = 'text', placeholder, required }: {
-  name: string; label: string; type?: string; placeholder?: string; required?: boolean;
+function NamePreview({ names }: { names: string[] }) {
+  return (
+    <div>
+      <span className="block text-xs font-semibold text-slate-700 mb-1">Project names</span>
+      {names.length === 0
+        ? <p className="text-sm text-slate-400 italic">Filled in automatically once the client is chosen.</p>
+        : <ul className="text-sm text-slate-800 space-y-0.5">{names.map(n => <li key={n}>{n}</li>)}</ul>}
+    </div>
+  );
+}
+
+function Field({ name, label, type = 'text', placeholder, required, value, onChange }: {
+  name?: string; label: string; type?: string; placeholder?: string; required?: boolean;
+  value?: string; onChange?: (v: string) => void;
 }) {
   return (
     <label className="block">
       <span className="block text-xs font-semibold text-slate-700 mb-1">{label}</span>
       <input name={name} type={type} placeholder={placeholder} required={required}
+        {...(onChange ? { value: value ?? '', onChange: (e: React.ChangeEvent<HTMLInputElement>) => onChange(e.target.value) } : {})}
         className="w-full px-3 py-2 rounded-md border border-slate-300 text-sm focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500" />
     </label>
   );
