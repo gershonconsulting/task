@@ -5,7 +5,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getRequestContext } from '@cloudflare/next-on-pages'
 import { supabaseAdmin } from '@/lib/supabaseServer'
 import { sendResendEmail, retryFailedSends } from '@/lib/resendSend'
-import { summarize, markOf, isQuietDay, overdueCheck, lastChange, canonicalOwner, nyYmd, reportDays, measureHistory, sinceText, dataCheck } from '@/lib/dailyReportSummary'
+import { summarize, markOf, isQuietDay, isWeekend, overdueCheck, lastChange, canonicalOwner, nyYmd, reportDays, measureHistory, sinceText, dataCheck } from '@/lib/dailyReportSummary'
 import { dailySubject } from '@/lib/taskSubjects'
 import { buildEmail, esc, longDate, type Check, type DayCounts, type Snapshot, type StuckTask } from '@/lib/dailyReportEmail'
 
@@ -71,6 +71,11 @@ async function handle(req: NextRequest, preview: boolean) {
   const now = new Date()
   // All three are America/New_York dates; yYmd is the report period (weekend wording keys off it).
   const { todayYmd, reportedYmd: yYmd, prevYmd: dYmd } = reportDays(now)
+  // 2026-12-07 (Olivier): no daily report is created for a Saturday or Sunday (ET reported day).
+  // The Sunday and Monday runs send nothing and leave the snapshot as it was; ?preview=1 still renders.
+  if (!preview && isWeekend(yYmd)) {
+    return NextResponse.json({ ok: true, sent: false, skipped: 'weekend', reportedDay: yYmd })
+  }
 
   let prev: Snapshot | null = null
   try { prev = state?.value ? (JSON.parse(state.value as string) as Snapshot) : null } catch { prev = null }
