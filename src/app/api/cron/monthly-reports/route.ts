@@ -22,7 +22,7 @@ async function authorized(req: Request): Promise<{ ok: boolean; fromPage: boolea
 }
 
 // POST /api/cron/monthly-reports
-// Called by Cloudflare cron on the 1st of each month OR manually from the Monthly Reports page
+// Called by the Cloudflare cron Worker every Monday (acts only on the first Monday of the month) OR manually from the Monthly Reports page
 export async function POST(req: Request) {
   const auth = await authorized(req)
   if (!auth.ok) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -30,6 +30,11 @@ export async function POST(req: Request) {
   const now  = new Date()
 
   const url   = new URL(req.url)
+  // Monthly = first Monday of the month (2026-12-08): the scheduler fires every Monday and this skips
+  // unless the UTC day-of-month is 1-7. Only the scheduled call (no explicit year/month, not from the page).
+  if (!auth.fromPage && !url.searchParams.has('year') && !url.searchParams.has('month') && !url.searchParams.has('force') && now.getUTCDate() > 7) {
+    return NextResponse.json({ skipped: 'not the first Monday of the month', day: now.getUTCDate() })
+  }
   const year  = parseInt(url.searchParams.get('year')  ?? String(now.getUTCFullYear()))
   const month = parseInt(url.searchParams.get('month') ?? String(now.getUTCMonth() + 1))
   const label     = year + '-' + String(month).padStart(2, '0')

@@ -21,6 +21,7 @@ export const BASE = "https://task.gershon.ai";
 // Cloudflare cron string (as written in wrangler.toml) -> endpoints to POST.
 export const SCHEDULE = {
   "23 10 * * *": ["/api/cron/daily-report"], // 10:23 UTC (05:23 ET in winter), same as the GitHub workflow
+  "0 6 * * 1": ["/api/cron/monthly-reports"], // every Monday 06:00 UTC; the endpoint skips unless day-of-month <= 7 (first Monday)
 };
 
 // Retry only what can succeed on a second try; the endpoint is idempotent per day.

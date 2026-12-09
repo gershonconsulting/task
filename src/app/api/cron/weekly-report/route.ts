@@ -10,7 +10,7 @@ import { etToday, loadMyWork, type MyWork, type WorkTask } from '@/lib/myWork'
 import { buildMasterReport, MASTER_TO } from '@/lib/masterReport'
 
 /**
- * Friday reports (v1.3.0):
+ * Weekly reports (v1.3.0; moved from Friday to Monday 2026-12-08, the endpoint is day-agnostic):
  *   1. "My Tasks" report — every registered user (Settings → Team members)
  *      gets their own e-mail with their My Tasks stats: late, due today,
  *      next 7 days, later, no date, done this week, + the task lists.
@@ -24,7 +24,7 @@ import { buildMasterReport, MASTER_TO } from '@/lib/masterReport'
  *   GET  ?preview=1[&member=<id>]   render a member's HTML, send nothing
  *   GET  ?preview=1&master=1        render the master HTML, send nothing
  * All need  Authorization: Bearer <CRON_SECRET>.
- * Scheduled by .github/workflows/weekly-report.yml — Fridays 12:00 UTC (08:00 ET).
+ * Scheduled by .github/workflows/weekly-report.yml — Mondays 11:17 UTC (was Fridays; a Friday cron still works: the week reported is the 7 days up to the run date).
  */
 const FROM = 'GC Task <reports@gershon.ai>'   // gershon.ai is the verified Resend domain
 const STATE_KEY = 'friday_report_state'
@@ -39,7 +39,7 @@ function authorized(req: NextRequest): boolean {
 }
 
 function taskRows(ts: WorkTask[], kind: 'late' | 'next' | 'done', max = 12): string {
-  if (!ts.length) return `<p style="margin:6px 0 0;color:#6e6e73;font-size:13px;">${kind === 'late' ? 'Nothing late. 👏' : kind === 'next' ? 'Nothing due next week.' : 'No task closed this week.'}</p>`
+  if (!ts.length) return `<p style="margin:6px 0 0;color:#6e6e73;font-size:13px;">${kind === 'late' ? 'Nothing late. 👏' : kind === 'next' ? 'Nothing due in the next 7 days.' : 'No task closed this week.'}</p>`
   const rows = ts.slice(0, max).map(t => {
     const right = kind === 'late' ? `<span style="color:#FE1B04;font-weight:700;">${t.daysLate}d late</span>`
       : kind === 'next' ? `<span style="color:#6e6e73;">${t.dueDate ? fmt(t.dueDate) : ''}</span>`
@@ -55,8 +55,8 @@ function buildEmail(m: TeamMember, w: MyWork): { subject: string; html: string }
   const next = [...w.dueToday, ...w.thisWeek]
   const late = w.overdue
   const status = late.length
-    ? `<strong style="color:#FE1B04;">${late.length} late</strong> — please close or re-date them before Monday.`
-    : next.length ? `Nothing late. <strong>${next.length}</strong> due next week.` : 'Nothing late and nothing due next week.'
+    ? `<strong style="color:#FE1B04;">${late.length} late</strong> — please close or re-date them by the end of this week.`
+    : next.length ? `Nothing late. <strong>${next.length}</strong> due in the next 7 days.` : 'Nothing late and nothing due in the next 7 days.'
   const subject = myTasksSubject(m.name, w.doneLast7.length, late.length, next.length)
   const dash = siteUrl() + '/tasks'
   const box = (title: string, body: string, accent = '#e5e7eb') =>
@@ -74,14 +74,14 @@ function buildEmail(m: TeamMember, w: MyWork): { subject: string; html: string }
     <span style="font-size:18px;font-weight:800;color:#FE1B04;margin-left:10px;">Task</span><span style="font-size:12px;font-weight:600;color:#6e6e73;margin-left:6px;">by Gershon.AI</span>
   </div>
   <h1 style="font-size:22px;margin:0 0 4px;">${esc(first)}, here is your week</h1>
-  <p style="margin:0 0 12px;color:#6e6e73;font-size:13px;">Week ending ${fmt(w.today)} · ${status}</p>
+  <p style="margin:0 0 12px;color:#6e6e73;font-size:13px;">Week to ${fmt(w.today)} · ${status}</p>
   <div style="font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#6e6e73;margin:0 0 2px;">My Tasks — ${openCount} open</div>
   ${stats}
   ${box(`Late (${late.length})`, taskRows(late, 'late'), late.length ? '#FE1B04' : '#e5e7eb')}
-  ${box(`Due next week (${next.length})`, taskRows(next, 'next'))}
+  ${box(`Due in the next 7 days (${next.length})`, taskRows(next, 'next'))}
   ${box(`Done this week (${w.doneLast7.length})`, taskRows(w.doneLast7, 'done', 8), '#057642')}
   <div style="text-align:center;margin:22px 0 8px;"><a href="${dash}" style="display:inline-block;background:#FE1B04;color:#fff;font-weight:700;font-size:14px;text-decoration:none;padding:12px 22px;border-radius:8px;">Open My Tasks →</a></div>
-  <p style="text-align:center;font-size:11px;color:#6e6e73;margin-top:18px;">Your My Tasks report — sent every Friday to each member registered in Task (Settings → Team members). · <a href="${siteUrl()}" style="color:#6e6e73;">${siteUrl().replace('https://', '')}</a></p>
+  <p style="text-align:center;font-size:11px;color:#6e6e73;margin-top:18px;">Your My Tasks report — sent every week to each member registered in Task (Settings → Team members). · <a href="${siteUrl()}" style="color:#6e6e73;">${siteUrl().replace('https://', '')}</a></p>
 </div></body></html>`
   return { subject, html }
 }
@@ -135,7 +135,7 @@ export async function POST(req: NextRequest) {
   const sendMaster = async (to: string, test: boolean) => {
     const { subject, html } = await buildMasterReport(team)
     const batch: Sent[] = []
-    await sendOne(key, to, subject, test ? withFooterNote(html, 'TEST send · not the scheduled Friday report') : html, test || force ? null : 'task-master/' + today, batch)
+    await sendOne(key, to, subject, test ? withFooterNote(html, 'TEST send · not the scheduled weekly report') : html, test || force ? null : 'task-master/' + today, batch)
     const [v] = await confirmBatch(key, batch)
     return { report: 'master', to, ...v }
   }
@@ -164,7 +164,7 @@ export async function POST(req: NextRequest) {
     if (!allowed) return NextResponse.json({ error: 'only= must be a registered member or the owner' }, { status: 400 })
     const m = team.find(t => t.id === sp.get('member')) ?? team.find(t => t.email.toLowerCase() === only) ?? team[0]
     const { subject, html } = buildEmail(m, await loadMyWork(m))
-    const r = await sendOne(key, only, subject, withFooterNote(html, 'TEST send · not the scheduled Friday report'), null)
+    const r = await sendOne(key, only, subject, withFooterNote(html, 'TEST send · not the scheduled weekly report'), null)
     return NextResponse.json({ test: true, to: only, member: m.name, ...r }, { status: r.ok ? 200 : 502 })
   }
 
