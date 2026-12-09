@@ -121,11 +121,17 @@ function Card({ card }: { card: BoardCard }) {
   )
 }
 
-function ClientHeader({ client }: { client: BoardClient }) {
+function ClientHeader({ client, href }: { client: BoardClient; href?: string }) {
   const s = STATUS[client.status]
   return (
     <div className="mt-1 bg-white border border-[#e5e7eb] border-b-0 rounded-t-xl px-3 pt-3 pb-3">
-      <div className="font-bold text-[15px] leading-tight text-slate-900 truncate" title={client.email ?? ''}>{client.name}</div>
+      {href ? (
+        <Link href={href} className="block font-bold text-[15px] leading-tight text-slate-900 truncate hover:text-brand-600 hover:underline" title={`Show ${client.name}'s projects in progress`}>
+          {client.name}
+        </Link>
+      ) : (
+        <div className="font-bold text-[15px] leading-tight text-slate-900 truncate" title={client.email ?? ''}>{client.name}</div>
+      )}
       <div className="flex items-end justify-between gap-2 mt-2">
         <div className="text-lg font-extrabold text-slate-900 tabular-nums leading-none">
           {client.pct}<span className="text-xs">%</span>
@@ -143,7 +149,15 @@ function ClientHeader({ client }: { client: BoardClient }) {
   )
 }
 
-export default function ClientBoard({ clients, rows }: { clients: BoardClient[]; rows: BoardRow[]; maxHeight?: string }) {
+export default function ClientBoard({ clients, rows, clientHref, emptyLabel }: {
+  clients: BoardClient[]
+  rows: BoardRow[]
+  maxHeight?: string
+  /** When set, each client name links here (By Client: open that client alone). */
+  clientHref?: (client: BoardClient) => string
+  /** Shown in a client column that has no card at all. */
+  emptyLabel?: string
+}) {
   if (clients.length === 0) {
     return <p className="text-slate-400 text-sm">No clients yet.</p>
   }
@@ -160,7 +174,7 @@ export default function ClientBoard({ clients, rows }: { clients: BoardClient[];
         {labelled && (
           <div className="sticky left-0 z-30 bg-[#fafafa]" />
         )}
-        {clients.map(c => <ClientHeader key={c.key} client={c} />)}
+        {clients.map(c => <ClientHeader key={c.key} client={c} href={clientHref?.(c)} />)}
 
         {visible.map((row, ri) => {
           const last = ri === visible.length - 1
@@ -186,7 +200,9 @@ export default function ClientBoard({ clients, rows }: { clients: BoardClient[];
                   >
                     <div className="flex flex-col gap-2 py-3">
                       {cards.length === 0
-                        ? <div className="h-1" />
+                        ? (emptyLabel && last && c.projects.length === 0
+                          ? <p className="text-sm text-slate-500 py-2">{emptyLabel}</p>
+                          : <div className="h-1" />)
                         : cards.map(card => <Card key={card.key} card={card} />)}
                     </div>
                   </div>
