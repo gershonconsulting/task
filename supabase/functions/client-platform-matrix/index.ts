@@ -20,9 +20,15 @@
 // ("W46 · 9–15 Nov 2026"), Resend key per report week, durable marker cc_health_config
 // matrix_last_sent_week, force:true no longer bypasses (force:"2026-W46" does), and Resend
 // network/429/5xx failures are retried twice (2 s, 8 s) with the same key.
+// v5.5 (2026-12-07, Olivier): title "Client by Gershon.ai ; Platforms Status · W49 · 30 Nov – 6 Dec 2026"
+// (relay subject + heading renamed here, so no health.gershon.ai redeploy is needed). Radar matches a
+// person on EVERY e-mail ever used to sign in to an owner account and sums all matching accounts:
+// before, only the latest login e-mail counted (a teammate's login made Olivier "no account") and
+// duplicate accounts with the same e-mail overwrote each other (Amos 2,148 profiles showed "0 collected").
 
 import { reportWeek, weekLabel as reportWeekLabel, planSend, postResend } from "./week.ts";
-import { matrixSubject } from "./subject.ts";
+import { matrixSubject, retitle, REPORT_TITLE } from "./subject.ts";
+import { radarOwnersByEmail, radarOwnersFor } from "./radar.ts";
 
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
 const SB_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -109,7 +115,8 @@ Deno.serve(async (req) => {
   // Relay: health.gershon.ai built the email; this function only sends it.
   if (typeof body.html === "string" && typeof body.subject === "string") {
     const to = body.testTo ? [String(body.testTo)] : TO;
-    return sendMail(body, to, body.subject.slice(0, 200), body.html, FROM_HEALTH);
+    const t = retitle(body.subject, body.html);
+    return sendMail(body, to, t.subject.slice(0, 200), t.html, FROM_HEALTH);
   }
 
   try {
@@ -118,18 +125,22 @@ Deno.serve(async (req) => {
 
     let radar: any[] = [];
     let radarErr = "";
+    let radarEmails: any[] = [];
     try {
       const anon = await cfg("radar_anon_key");
       const sec = await cfg("radar_stats_secret");
-      const r = await fetch(`${RADAR_URL}/rest/v1/rpc/client_platform_stats`, {
+      const rpc = (fn: string) => fetch(`${RADAR_URL}/rest/v1/rpc/${fn}`, {
         method: "POST",
         headers: { apikey: anon!, Authorization: `Bearer ${anon}`, "Content-Type": "application/json" },
         body: JSON.stringify({ p_secret: sec }),
       });
+      const [r, re] = await Promise.all([rpc("client_platform_stats"), rpc("client_platform_owner_emails")]);
       if (!r.ok) throw new Error("radar " + r.status);
       radar = await r.json();
+      // Every login e-mail per owner (optional: older Radar without the RPC falls back to the latest e-mail).
+      if (re.ok) radarEmails = await re.json().catch(() => []);
     } catch (e) { radarErr = String(e); }
-    const radarBy = new Map(radar.map((u: any) => [lc(u.email), u]));
+    const radarOwners = radarOwnersByEmail(radar, radarEmails);
 
     // Live per-app feeds: POST {secret, people} to each column's endpoint.
     const mSecret = await cfg("matrix_stats_secret");
@@ -157,9 +168,10 @@ Deno.serve(async (req) => {
       }
       if (col.key === "radar") {
         if (radarErr) return { ok: false, note: "Radar unreachable", warn: true };
-        const ru = (r.emails || []).map(lc).map((e: string) => radarBy.get(e)).find(Boolean);
-        if (!ru) return { ok: false, note: "no account" };
-        return Number(ru.targets) > 0 ? { ok: true, note: `${Number(ru.targets).toLocaleString("en-US")} profiles` } : { ok: false, note: "0 collected" };
+        const owners = radarOwnersFor(r.emails || [], radarOwners);
+        if (!owners.length) return { ok: false, note: "no account" };
+        const targets = owners.reduce((n: number, u: any) => n + (Number(u.targets) || 0), 0);
+        return targets > 0 ? { ok: true, note: `${targets.toLocaleString("en-US")} profiles` } : { ok: false, note: "0 collected" };
       }
       const stale = liveErr[col.key] ? " (recorded)" : "";
       const c = (r.cells || {})[col.key];
@@ -213,7 +225,7 @@ Deno.serve(async (req) => {
     const html = `<!doctype html><html><body style="margin:0;background:#f5f7fa;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif">
 <div style="max-width:900px;margin:0 auto;padding:20px 10px">
 <div style="background:#fff;border:1px solid #dfe5ee;border-radius:12px;padding:18px;overflow-x:auto">
-<div style="font-size:22px;font-weight:800;color:#152033">Client Platform Matrix · ${esc(period)}</div>
+<div style="font-size:22px;font-weight:800;color:#152033">${esc(REPORT_TITLE)} · ${esc(period)}</div>
 <p style="color:#5d6b80;margin:6px 0 14px;font-size:13px">${companies.length} clients, ${clients.length} people across ${cols.length} platforms.${full.length ? ` <b style="color:#152033">${full.map(esc).join(" and ")}</b> ${full.length > 1 ? "deliver" : "delivers"} on all of them.` : ""} Green = delivering, orange = delivering with a warning, red = no output. <a href="${BOARD_URL}" style="color:#FE1B04">Open the live board</a></p>
 <table style="border-collapse:collapse;width:100%;font-size:13px;color:#152033">${head}${rowsHtml}</table>
 ${socialOnly.length ? `<div style="font-weight:800;margin:20px 0 6px">Other companies tracked in Social</div>${chips(socialOnly)}` : ""}
@@ -222,6 +234,7 @@ ${socialOnly.length ? `<div style="font-weight:800;margin:20px 0 6px">Other comp
 
     if (body.dry) return new Response(html, { headers: { "Content-Type": "text/html" } });
     const to = body.testTo ? [body.testTo] : TO;
+    // v5.5: health.gershon.ai's relayed subject/title are renamed by retitle() (subject.ts).
     // v5.4 subject standard: "Matrix by Gershon.AI - All clients - Client platform matrix - W46 · 9–15 Nov 2026"
     return sendMail(body, to, matrixSubject(period), html, FROM);
   } catch (e) {
