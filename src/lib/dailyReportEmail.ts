@@ -53,7 +53,8 @@ export function buildEmail(a: {
     : ''
   const failedHtml = notMet
     ? "<div style='background:#ffffff;border-left:5px solid " + RED + ";border-radius:6px;padding:20px 24px;margin-bottom:16px;'>" +
-      "<div style='font-size:16px;font-weight:700;color:#12352c;margin-bottom:10px;'>What did not move (" + failed.length + " of " + a.checks.length + ")" + (notMet > failed.length ? " · " + notMet + " of " + a.checks.length + " not met" : '') + "</div>" +
+      // One count only (notMet of 6); when some are unchanged (–) say how it splits, so "5 of 6" and "6 of 6" never both appear.
+      "<div style='font-size:16px;font-weight:700;color:#12352c;margin-bottom:10px;'>What did not move (" + notMet + " of " + a.checks.length + ")" + (unchangedList.length ? " · " + failed.length + " &#10007; + " + unchangedList.length + " unchanged (&ndash;)" : '') + "</div>" +
       "<ol style='margin:0;padding-left:20px;font-size:14px;color:#1a1a1a;line-height:1.6;'>" +
       failed.map(c => "<li><b>" + esc(c.label) + "</b> — " + esc(c.why) + sinceHtml(c) + " <a href='" + esc(c.href) + "' style='" + link + "'>Open</a></li>").join('') +
       "</ol>" + unchangedHtml + "</div>"
