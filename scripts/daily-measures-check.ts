@@ -54,7 +54,13 @@ const summary = summarize({ score, nothingHappened: true, reportedYmd: reported,
 const zero: DayCounts = { projectsCreated: 0, tasksCreated: 0, tasksTouched: 0, tasksCompleted: 0, clientsAdded: 0 }
 const mk = (dc = okDc) => buildEmail({ base: 'https://task.gershon.ai', yYmd: reported, y: zero, checks, summary, pct: 78, tasksDone: 245, tasksTotal: 316, overdue: 54, overdueTrend: 'unchanged since the last report', activeProjects: 34, clientsTotal: 11, warnings: [], lastChangeText: '13 day(s) before the reported day (2026-11-12)', stuck: [], dataCheck: dc })
 const html = mk()
-assert.ok(html.includes('What did not move (5 of 6) · 6 of 6 not met'), 'heading names all 6 not met')
+// 2026-12-10 fix: the Dec 8 e-mail said "5 of 6" in the heading and "6 of 6 not met" beside it.
+assert.ok(html.includes('What did not move (6 of 6) · 5 &#10007; + 1 unchanged (&ndash;)'), 'heading: one count (6 of 6), split 5 fail + 1 unchanged')
+assert.ok(!html.includes('5 of 6'), 'no second, contradicting count')
+// No unchanged measure: plain "(N of 6)" with no split.
+const allFail: Check[] = checks.map(c => ({ ...c, mark: 'fail' as const }))
+const htmlAF = buildEmail({ base: '#', yYmd: reported, y: zero, checks: allFail, summary, pct: 78, tasksDone: 245, tasksTotal: 316, overdue: 54, overdueTrend: '', activeProjects: 34, clientsTotal: 11, warnings: [], lastChangeText: '', stuck: [], dataCheck: okDc })
+assert.ok(htmlAF.includes('What did not move (6 of 6)</div>'))
 for (const c of checks) assert.ok(html.includes('<b>' + c.label + '</b>'), c.label + ' is named in the list')
 assert.ok(html.includes('<b>Completion %</b> (unchanged)'), 'unchanged measure listed as unchanged, not as ✗')
 assert.ok(html.includes('Last project created: 2026-11-09 (16 day(s) before).'))
