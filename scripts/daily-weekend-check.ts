@@ -71,10 +71,11 @@ assert.equal(comp.mark, 'neutral', 'Completion % 78 -> 78 is neutral, not ✗')
 assert.equal(fri.summary.scoreLine, '0/6 measures met · 1 unchanged')
 assert.equal(fri.summary.subjectTail, 'No task changes · 0/6 measures met · 1 unchanged · 43 overdue')
 assert.ok(fri.html.includes('Progress score: 0/6 measures met · 1 unchanged'), 'body heading = subject score')
-assert.ok(fri.html.includes('What did not move (5 of 6)'), 'unchanged measure is not listed as a failure')
+// #37 (2026-12-09): one count in the heading, then the fail / unchanged split.
+assert.ok(fri.html.includes('What did not move (6 of 6) · 5 &#10007; + 1 unchanged'), 'unchanged measure is counted apart from the failures')
 assert.ok(!fri.html.includes('<b>Completion %</b> —'), 'Completion % not in the ✗ list')
 assert.ok(fri.html.includes('<b>Completion %</b> (unchanged)'), 'v1.3.9: but named as unchanged, so all 6 not-met measures appear')
 assert.ok(!fri.html.includes('not flagged'), 'a scored weekday never says "not flagged"')
-assert.equal((fri.html.match(/&#10007;/g) || []).length, 5 + 1, '5 ✗ in the table + the overdue tile')
+assert.equal((fri.html.match(/&#10007;/g) || []).length, 5 + 1 + 1, '5 ✗ in the table + the heading + the overdue tile')
 
 console.log('daily-weekend-check: all assertions passed')

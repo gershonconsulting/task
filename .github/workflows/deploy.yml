@@ -17,9 +17,17 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '20'
+          cache: 'npm'
 
       - name: Install dependencies
-        run: npm install
+        run: npm ci
+
+      # Gate: a type error or a failing test stops the deploy before Cloudflare is touched.
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Tests
+        run: npm test
 
       - name: Build with next-on-pages
         run: npx @cloudflare/next-on-pages
