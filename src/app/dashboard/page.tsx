@@ -6,6 +6,7 @@ import { loadBoardData, PROJECT_GROUPS } from '@/lib/clientBoard'
 import { loadMyWork } from '@/lib/myWork'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
+import { GaDash } from '@/components/GaDash'
 
 /**
  * Dashboard = where we stand with our clients: headline numbers, then charts,
@@ -33,10 +34,10 @@ export default async function DashboardPage() {
   const label = 'text-[11.5px] font-semibold uppercase tracking-[0.05em] text-[#6e6e73]'
   const h3 = 'text-[15px] font-bold'
   const Kpi = ({ title, value, sub, tone = '', href }: { title: string; value: React.ReactNode; sub: string; tone?: string; href?: string }) => {
-    const inner = (<><div className={label}>{title}</div><div className={`text-[28px] font-extrabold mt-1 tracking-tight tabular-nums ${tone}`}>{value}</div><div className="text-[11px] text-[#6e6e73]">{sub}</div></>)
+    const inner = (<><div className={label}>{title}</div><div data-ga-value className={`text-[28px] font-extrabold mt-1 tracking-tight tabular-nums ${tone}`}>{value}</div><div className="text-[11px] text-[#6e6e73]">{sub}</div></>)
     return href
-      ? <Link href={href} className="bg-white border border-[#e5e7eb] rounded-xl px-5 py-4 hover:border-brand-600 transition-colors">{inner}</Link>
-      : <div className="bg-white border border-[#e5e7eb] rounded-xl px-5 py-4">{inner}</div>
+      ? <Link data-ga-tile href={href} className="bg-white border border-[#e5e7eb] rounded-xl px-5 py-4 hover:border-brand-600 transition-colors">{inner}</Link>
+      : <div data-ga-tile className="bg-white border border-[#e5e7eb] rounded-xl px-5 py-4">{inner}</div>
   }
   const fmtWeek = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
 
@@ -44,6 +45,7 @@ export default async function DashboardPage() {
     <AppShell userName={user.name} userRole={user.role} pageTitle="Dashboard"
       pageSubtitle={'Where we stand with our clients · ' + new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'America/New_York' })}>
 
+      <GaDash />
       {/* My own work, one line — the detail lives on Tasks */}
       <Link href="/tasks" className="flex items-center justify-between gap-4 flex-wrap px-5 py-3.5 mb-5 rounded-xl border border-[#e5e7eb] border-l-4 border-l-brand-600 bg-gradient-to-br from-brand-50 to-white hover:border-brand-600 transition-colors">
         <span className="text-[14px]">
@@ -77,7 +79,7 @@ export default async function DashboardPage() {
                 <Link href="/clients" className="grid grid-cols-[150px_1fr_64px] items-center gap-3 group">
                   <span className="text-[13px] font-medium truncate group-hover:text-brand-600">{c.name}</span>
                   <span className="relative h-3 bg-[#f0f0f2] rounded">
-                    <span className="absolute inset-y-0 left-0 rounded bg-[#1d1d1f]" style={{ width: Math.max(c.pct, 1) + '%' }} />
+                    <span data-ga-grow className="absolute inset-y-0 left-0 rounded bg-[#1d1d1f]" style={{ width: Math.max(c.pct, 1) + '%' }} />
                     <span className="absolute -top-0.5 text-[10.5px] tabular-nums font-semibold" style={{ left: `calc(${Math.min(c.pct, 88)}% + 6px)` }}>{c.pct}%</span>
                   </span>
                   <span className={`text-[12px] text-right tabular-nums ${c.overdue ? 'text-brand-600 font-semibold' : 'text-[#6e6e73]'}`}>{c.overdue ? `${c.overdue} late` : 'on time'}</span>
@@ -98,7 +100,7 @@ export default async function DashboardPage() {
               {byGroup.map(x => (
                 <li key={x.g} className="grid grid-cols-[96px_1fr_70px] items-center gap-3" title={`${x.g}: ${x.total} projects, ${x.late} with late tasks`}>
                   <span className="text-[13px]">{x.g}</span>
-                  <span className="h-3 bg-[#f0f0f2] rounded relative"><span className="absolute inset-y-0 left-0 rounded bg-[#1d1d1f]" style={{ width: (x.total / maxGroup * 100) + '%' }} /></span>
+                  <span className="h-3 bg-[#f0f0f2] rounded relative"><span data-ga-grow className="absolute inset-y-0 left-0 rounded bg-[#1d1d1f]" style={{ width: (x.total / maxGroup * 100) + '%' }} /></span>
                   <span className="text-[12px] text-right tabular-nums"><strong>{x.total}</strong>{x.late ? <span className="text-brand-600"> · {x.late} late</span> : null}</span>
                 </li>
               ))}
@@ -115,7 +117,7 @@ export default async function DashboardPage() {
               {work.weekly.map((w, i) => (
                 <div key={w.weekStart} className="flex-1 flex flex-col items-center justify-end h-full" title={`Week of ${fmtWeek(w.weekStart)}: ${w.done} tasks done`}>
                   <span className="text-[10.5px] tabular-nums text-[#6e6e73] mb-0.5">{w.done || ''}</span>
-                  <span className={`w-full max-w-[28px] rounded-t ${i === work.weekly.length - 1 ? 'bg-brand-600' : 'bg-[#1d1d1f]'}`} style={{ height: Math.max(w.done / maxWeek * 100, w.done ? 4 : 1) + '%' }} />
+                  <span data-ga-rise className={`w-full max-w-[28px] rounded-t ${i === work.weekly.length - 1 ? 'bg-brand-600' : 'bg-[#1d1d1f]'}`} style={{ height: Math.max(w.done / maxWeek * 100, w.done ? 4 : 1) + '%' }} />
                 </div>
               ))}
             </div>
